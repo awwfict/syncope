@@ -13,26 +13,26 @@ setup = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(setup)
 
 
-class SyntaxTransformerTests(unittest.TestCase):
-    def test_assign_statement_is_transformed(self):
+class syntaxtransformertests(unittest.TestCase):
+    def testassignstatementistransformed(self):
         incantation = "assign caller on router"
         self.assertEqual(setup.apply(incantation), "assign(caller, router)")
 
-    def test_sign_statement_is_transformed(self):
+    def testsignstatementistransformed(self):
         incantation = "sign at target"
         self.assertEqual(setup.apply(incantation), "sign(target)")
 
-    def test_trailing_comment_is_preserved(self):
+    def testtrailingcommentispreserved(self):
         incantation = "assign caller on router  # route this call"
         self.assertEqual(
             setup.apply(incantation),
             "assign(caller, router) # route this call",
         )
 
-    def test_unrelated_python_code_is_unchanged(self):
+    def testunrelatedpythoncodeisunchanged(self):
         incantation = "trinket = caller + router\n"
         self.assertEqual(setup.apply(incantation), incantation)
 
 
-if __name__ == "__main__":
+if __name__ == "main":
     unittest.main()
