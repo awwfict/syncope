@@ -1,59 +1,66 @@
-import re, sys
-import importlib.abc, importlib.util
+import importlib.abc
+import importlib.util
+import re
+import sys
+
 #  ⠁⠂⠄⠄⠂⠁୨ৎ ⠁⠂⠄⠄⠂⠁
-seepython = re.compile(r'^(\s*)assign\s+(.+?)\s+to\s+(.+?)\s+at\s+(\w+)(.*)$',re.MULTILINE)
-seesign = re.compile(r'^(\s*)sign(?:\s+at)?\s+(\w+)(.*)$',re.MULTILINE)
+seepython = re.compile(
+    r"^(?P<indent>[ \t]*)assign[ \t]+"
+    r"(?P<caller>[A-Za-z_]\w*)[ \t]+on[ \t]+"
+    r"(?P<target>[A-Za-z_]\w*)[ \t]*(?P<tail>\#.*)?$",
+    re.MULTILINE,
+)
+seesign = re.compile(
+    r"^(?P<indent>[ \t]*)sign(?:[ \t]+at)?[ \t]+"
+    r"(?P<target>[A-Za-z_]\w*)[ \t]*(?P<tail>\#.*)?$",
+    re.MULTILINE,
+)
 
 
 def rename(match: re.Match) -> str:
-    indent, worker, action, startln, endln, tail = match.groups()
-    cleansy = worker.strip().strip('"\'')
+    indent, caller, target, tail = match.groups()
+    return f"{indent}assign({caller}, {target}){(' ' + tail) if tail else ''}"
 
-    if endln:
-        return f'{indent}assign("{cleansy}", to={action}, at=({startln}, {endln})){tail}'
-    return f'{indent}assign("{cleansy}", to={action}, at={startln}){tail}'
-    
+
 def rename_sign(match: re.Match) -> str:
-    indent, startln, endln, tail = match.groups()
-    if endln:
-        return f'{indent}sign({startln}, {endln}){tail}'
-    return f'{indent}sign({startln}){tail}'
+    indent, target, tail = match.groups()
+    return f"{indent}sign({target}){(' ' + tail) if tail else ''}"
 
 
 def apply(source: str) -> str:
     source = seepython.sub(rename, source)
     return seesign.sub(rename_sign, source)
-#⠁⠂⠄⠄⠂⠁ ୨ৎ ⠁⠂⠄⠄⠂⠁
 
 
-#⠁⠂⠄⠄⠂⠁ ୨ৎ ⠁⠂⠄⠄⠂⠁⠁⠂⠄
-class SyncLoader(importlib.abc.SourceLoader):
+#  ⠁⠂⠄⠄⠂⠁ ୨ৎ ⠁⠂⠄⠄⠂⠁
+class SyncLoader(importlib.abc.Loader):
     def __init__(self, fullname, path):
         self.fullname = fullname
         self.path = path
 
-    def get_filename(self, fullname):
-        return self.path
+    def create_module(self, spec):
+        return None
 
-    def get_data(self, path):
-        with open(path, "rb") as f:
-            raw = f.read().decode("utf-8")
-
-        transformed = apply(raw)
-        return transformed.encode("utf-8")
+    def exec_module(self, module):
+        with open(self.path, "r", encoding="utf-8") as source_file:
+            source = source_file.read()
+        transformed = apply(source)
+        code = compile(transformed, self.path, "exec")
+        exec(code, module.__dict__)
 
 
 class SyncopeFinder(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path, target=None):
-        if fullname.startswith("syncope"): return None
-            
+        if fullname == "syncope" or fullname.startswith("syncope."):
+            return None
+
         spec = importlib.util.PathFinder.find_spec(fullname, path, target)
         if spec and spec.origin and spec.origin.endswith(".py"):
-            spec.loader = SyncopeLoader(fullname, spec.origin)
+            spec.loader = SyncLoader(fullname, spec.origin)
             return spec
         return None
 
 
 def activate():
-    if not any(isinstance(f, SyncopeFinder) for f in sys.meta_path):
+    if not any(isinstance(finder, SyncopeFinder) for finder in sys.meta_path):
         sys.meta_path.insert(0, SyncopeFinder())
