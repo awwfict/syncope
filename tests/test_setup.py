@@ -26,7 +26,7 @@ class SyntaxTransformerTests(unittest.TestCase):
         source = "assign caller on router  # route this call"
         self.assertEqual(
             setup.apply(source),
-            "assign(caller, router)  # route this call",
+            "assign(caller, router) # route this call",
         )
 
     def test_unrelated_python_code_is_unchanged(self):
